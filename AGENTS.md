@@ -11,7 +11,7 @@ is the short operating guide.
 ## Layout
 
 - `extern/stella/` - upstream, a git submodule pinned to unmodified upstream.
-- `patches/0001` to `0004` - every change made to upstream: the input-read hook, the pinned random seed, the frame-driven event handler, turbo.
+- `patches/0001` to `0003` - every change made to upstream: the input-read hook, the pinned random seed, the frame-driven event handler.
 - `meson.build`, `meson_options.txt` - one build description, two flavors: native (`run-native`, `run-wbx`) and guest (`core.wbx`).
 - `waterbox/cinterface.cpp` - the adapter: Stella's own libretro facade behind Chimera's guest ABI. Compiled unchanged into both flavors.
 - `waterbox/vendored/blip_buf/` - the audio resampler, vendored.

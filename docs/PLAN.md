@@ -119,3 +119,34 @@ so those controls shipped unbound on the keyboard. Checked on a virtual display:
 Return, left Shift and Up held, Chimera reports Number1, Enter, Shift and Up.
 Left and right names stay beside the merged one, for a setup with the merging
 off.
+
+## 2026-12-11: the TIA draws every frame, and the picture handed out is in no state (Chimera's turbo states check)
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way. A state stored on
+such a frame must be the same bytes as one stored on the same frame played
+with every frame drawn, or TAStudio's state history check reports it as bad.
+
+The picture handed out (`g_videoOut`) was in memory a state holds, and so
+were the TIA's own pictures: turbo made the TIA skip drawing (patch 0004),
+so its frame buffers and the surface Stella turns them into, on the heap,
+kept an older picture than the one a state stored on the same frame played
+holds. Making those leave the state would take a deeper patch to Stella, so
+patch 0004 is gone and the TIA draws every frame; turbo skips only the copy
+out, and `g_videoOut` is now `ECL_INVISIBLE`, since every frame drawn copies
+the whole picture again and nothing reads it back. Its size is now worked
+out on every frame, and the libretro facade's surface address, which it
+looks up the first time it is asked, is asked for on every frame too. A
+state at frame 200 of the test below, every frame drawn, went from 928,670
+to 781,216 bytes. The cost: 20,000 undrawn frames of the test cartridge took
+24.2 seconds against 21.9 before (26.7 drawn), on a shared, loaded machine.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10): `engine:turbo-states` in
+`waterbox/tests/run-frontend.sh` records 300 idle frames of the test
+cartridge (Berry Fun!) into a project and compares the states at frames 100,
+200 and 300 stored drawn and not drawn (`chimera-run --check-turbo-states`,
+about 2 seconds). Before the change it named `g_videoOut` and `g_stella`
+among 810 places, most of them on the heap 160 bytes apart, the rows of a
+TIA picture (the check gives those by address only); with only `g_videoOut`
+put back, broken on purpose, it failed again and named `g_videoOut`.

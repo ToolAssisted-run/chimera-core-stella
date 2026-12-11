@@ -7,10 +7,10 @@ core: an Atari 2600 in miniBox's sandbox, packaged as `stella.chimeraCore`.
 and `StellaLIBRETRO` is already the facade a sandboxed core needs - it makes a
 console from a rom in memory, runs a frame, and hands back video, audio and
 savestates. This repository drives that rather than reaching into `OSystem`, so
-the patch set is four small hooks (`patches/`): a call from `M6532::peek`
+the patch set is three small hooks (`patches/`): a call from `M6532::peek`
 telling chimera that the machine looked at its input, which is what lag
-detection is; a pinned random seed; a frame-driven event handler; and a turbo
-switch. Everything else -
+detection is; a pinned random seed; and a frame-driven event handler.
+Everything else -
 the file layer, the console switches, the event-driven controllers - is
 upstream's, used as upstream intends.
 

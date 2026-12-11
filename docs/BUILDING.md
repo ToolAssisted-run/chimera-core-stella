@@ -109,7 +109,7 @@ directories and run only `meson compile` the next time.
 
 ### Patches
 
-The changes to Stella are four patches in `patches/`:
+The changes to Stella are three patches in `patches/`:
 
 - `0001-chimera-input-read-hook.patch`: `M6532.cxx` reports that the program
   read its input. That is lag detection.
@@ -117,7 +117,12 @@ The changes to Stella are four patches in `patches/`:
   take the power-on seed from the project instead of the clock.
 - `0003-chimera-frame-driven.patch`: `EventHandler.cxx` does not arm its
   wall-clock timeout.
-- `0004-chimera-turbo.patch`: `tia/TIA.cxx` can skip drawing, for turbo.
+
+There was a fourth, `0004-chimera-turbo.patch`, which let the TIA skip drawing
+on a frame nobody looks at. It went on 2026-12-11: the TIA's pictures are in
+memory a state holds, so a state stored in a Turbo seek held an older picture
+than one stored on the same frame played. The TIA now draws every frame and
+turbo only skips copying the picture out (`waterbox/cinterface.cpp`).
 
 `waterbox/apply-patches.sh` applies them to the working tree of
 `extern/stella`. `meson.build` runs that script at every configure, so there

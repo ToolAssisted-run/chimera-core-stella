@@ -101,7 +101,12 @@ static int g_portType[2] = { PORT_JOYSTICK, PORT_JOYSTICK };
  * the cartridge drives (192 lines NTSC, 250-ish PAL). */
 #define MAX_WIDTH 160
 #define MAX_HEIGHT 312
-static uint32_t g_videoOut[MAX_WIDTH * MAX_HEIGHT];
+/* The picture handed out is in no savestate: a Turbo seek runs frames without
+ * drawing them, and a state stored on the way must be the same bytes as one
+ * stored after the same frames drawn. Every frame drawn copies the whole
+ * picture again and nothing reads it back, so it is only output. Its size
+ * stays in the state and is worked out on every frame, drawn or not. */
+ECL_INVISIBLE static uint32_t g_videoOut[MAX_WIDTH * MAX_HEIGHT];
 static int g_vwidth = MAX_WIDTH, g_vheight = 192;
 
 /* ---- audio ---------------------------------------------------------------
@@ -142,16 +147,18 @@ extern "C" void chimera_input_was_read(void)
 }
 
 /* ---------------------------------------------------------------------------
- * Turbo: the TIA is told to stop producing a picture. patches/ makes
- * TIA::renderPixel and TIA::cloneLastLine read this; everything the 6507 can
- * see - the collision latches, the frame layout detector - is untouched, which
- * is what run-gate.sh's turbo leg checks.
+ * Turbo: while off, the picture is not copied out. The TIA still draws every
+ * frame: its pictures (the frame being drawn, the last one finished, the one
+ * shown) and the surface Stella turns them into are in the TIA and the frame
+ * buffer, in memory a state holds, so a TIA that stopped drawing would leave
+ * a state stored in a Turbo seek holding an older picture than the one stored
+ * on the same frame played, and the two states would not be the same bytes.
  *
  * ECL_INVISIBLE because it is the frontend's policy for the moment, not part of
  * the machine: a state saved while fast-forwarding must not put the machine
  * back into it when it is loaded to be looked at.
  */
-extern "C" { ECL_INVISIBLE int chimera_render_enabled = 1; }
+ECL_INVISIBLE static int g_render = 1;
 
 /* ---------------------------------------------------------------------------
  * THE MACHINE IS A FUNCTION OF THE PROJECT, not of the moment.
@@ -506,8 +513,11 @@ static void DrainVideo(void)
 	g_vwidth = static_cast<int>(width > MAX_WIDTH ? MAX_WIDTH : width);
 	g_vheight = static_cast<int>(height > MAX_HEIGHT ? MAX_HEIGHT : height);
 
+	/* asked every frame, drawn or not: the libretro facade looks the surface
+	 * up the first time it is asked and keeps the address in memory a state
+	 * holds */
 	const uint8_t *src = static_cast<const uint8_t *>(g_stella.getVideoBuffer());
-	if (!src) return;
+	if (!src || !g_render) return;
 	const uint32_t pitch = StellaLIBRETRO::getVideoPitch();
 	for (int y = 0; y < g_vheight; y++)
 	{
@@ -557,9 +567,9 @@ ECL_EXPORT void FrameAdvance(uint64_t packed)
 	g_stella.pollInput();
 	g_stella.runFrame();
 
-	/* turbo: the TIA wrote no pixels, so there is nothing to drain and the
-	 * buffer keeps the last frame that was drawn */
-	if (chimera_render_enabled) DrainVideo();
+	/* turbo: the size is the frame's, and the buffer keeps the last frame
+	 * that was drawn */
+	DrainVideo();
 	DrainAudio();
 
 }
@@ -568,7 +578,7 @@ ECL_EXPORT void FrameAdvance(uint64_t packed)
  * and must otherwise be exactly the machine it would have been. run-gate.sh's
  * turbo leg is the proof - N undrawn frames plus one drawn one come out byte for
  * byte the same machine, and the same picture, as N+1 drawn ones. */
-ECL_EXPORT void SetRenderingEnabled(int on) { chimera_render_enabled = on != 0; }
+ECL_EXPORT void SetRenderingEnabled(int on) { g_render = on != 0; }
 
 ECL_EXPORT uint32_t *GetVideoBgra(void) { return g_videoOut; }
 ECL_EXPORT int GetVideoWidth(void) { return g_vwidth; }
